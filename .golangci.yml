@@ -1,0 +1,30 @@
+version: "2"
+
+linters:
+  default: standard   # errcheck, govet, ineffassign, staticcheck, unused
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - nolintlint
+    - revive
+    - unconvert
+  settings:
+    gosec:
+      excludes:
+        - G401 # MD5 is mandated by the RADIUS protocol
+        - G501 # crypto/md5 import, same reason
+        - G402 # InsecureSkipVerify is an explicit, loudly-logged opt-in (ldap.insecure_skip_verify)
+  exclusions:
+    presets:
+      - common-false-positives
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [gosec, errcheck]
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

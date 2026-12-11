@@ -1,0 +1,38 @@
+# Test data for the docker-compose stack. NOT for production.
+# Passwords are stored in cleartext on purpose (readable test fixtures).
+#
+# memberOf is set explicitly: the image seeds data with slapadd, which bypasses
+# the memberof overlay. Groups added later via ldapadd are maintained by the overlay.
+
+dn: uid=alice,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+uid: alice
+cn: Alice
+sn: Example
+userPassword: alice-password
+memberOf: cn=staff,ou=groups,dc=example,dc=org
+
+dn: uid=bob,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+uid: bob
+cn: Bob
+sn: Example
+userPassword: bob-password
+memberOf: cn=guests,ou=groups,dc=example,dc=org
+
+dn: uid=carol,ou=users,dc=example,dc=org
+objectClass: inetOrgPerson
+uid: carol
+cn: Carol
+sn: Example
+userPassword: carol-password
+
+dn: cn=staff,ou=groups,dc=example,dc=org
+objectClass: groupOfNames
+cn: staff
+member: uid=alice,ou=users,dc=example,dc=org
+
+dn: cn=guests,ou=groups,dc=example,dc=org
+objectClass: groupOfNames
+cn: guests
+member: uid=bob,ou=users,dc=example,dc=org

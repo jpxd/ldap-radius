@@ -1,0 +1,9 @@
+# Used by GoReleaser: copies the prebuilt binary for the target platform.
+FROM gcr.io/distroless/static-debian13:nonroot
+ARG TARGETPLATFORM
+COPY $TARGETPLATFORM/ldap-radius /usr/local/bin/ldap-radius
+WORKDIR /etc/ldap-radius
+EXPOSE 1812/udp 9812/tcp
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+    CMD ["/usr/local/bin/ldap-radius", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/ldap-radius"]

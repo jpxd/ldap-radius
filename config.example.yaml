@@ -1,0 +1,59 @@
+# ldap-radius example configuration.
+#
+# Every scalar setting can be overridden by an environment variable named
+# LDAP_RADIUS_<SECTION>_<KEY>, e.g. LDAP_RADIUS_LDAP_BIND_PASSWORD.
+# Secrets can also be read from files: LDAP_RADIUS_RADIUS_SECRET_FILE,
+# LDAP_RADIUS_LDAP_BIND_PASSWORD_FILE (Docker secrets).
+# radius.clients and reply rules can only be set here.
+
+log:
+  level: info          # debug|info|warn|error
+  format: text         # text|json
+
+radius:
+  listen: ":1812"      # UDP
+  # Single shared secret for any source address (convenience).
+  # Ignored if clients are set.
+  secret: ""
+  # Clients are matched by source IP; the most specific CIDR wins.
+  # A plain IP address is treated as /32 (or /128).
+  clients:
+    - name: office-ap
+      cidr: 10.0.0.0/24
+      secret: changeme
+    - name: legacy-switch
+      cidr: 10.0.1.5
+      secret: changeme-too
+      require_message_authenticator: false   # per-client override
+  # BlastRADIUS mitigation: drop Access-Requests without a valid
+  # Message-Authenticator. Leave enabled unless a client can't send it.
+  require_message_authenticator: true
+
+ldap:
+  url: ldaps://ldap.example.com:636   # ldap:// or ldaps://
+  start_tls: false                    # only for ldap://
+  insecure_skip_verify: false         # logs a loud warning when true
+  ca_file: ""                         # optional PEM bundle
+  bind_dn: cn=readonly,dc=example,dc=com   # empty = anonymous search
+  bind_password: secret
+  base_dn: dc=example,dc=com
+  # {{username}} is replaced with the RFC 4515-escaped username.
+  # Active Directory: "(&(objectClass=user)(sAMAccountName={{username}}))"
+  user_filter: "(uid={{username}})"
+  group_attribute: memberOf           # attribute on the user entry listing group DNs
+  # If non-empty, the user must be a member of at least one of these groups
+  # (DN comparison, case-insensitive).
+  required_groups: []
+  timeout: 5s
+
+http:
+  listen: ":9812"      # /healthz, /readyz, /metrics; empty disables
+
+# Optional RADIUS reply attributes by group; the first matching rule wins.
+reply:
+  - group: cn=staff,ou=groups,dc=example,dc=com
+    vlan: 20           # Tunnel-Type=VLAN, Tunnel-Medium-Type=IEEE-802, Tunnel-Private-Group-Id=20
+    filter_id: staff   # Filter-Id
+    class: staff       # Class
+  - group: "*"         # default rule for any authenticated user
+    vlan: 99
