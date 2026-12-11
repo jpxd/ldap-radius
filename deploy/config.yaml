@@ -1,0 +1,28 @@
+# Config for the docker-compose demo / integration stack.
+log:
+  level: debug
+  format: text
+radius:
+  listen: ":1812"
+  secret: testing123
+  require_message_authenticator: true
+ldap:
+  url: ldap://ldap:3890          # plain LDAP inside the compose network only; use ldaps:// in production
+  bind_dn: cn=ldap-radius,ou=services,dc=example,dc=org
+  # bind_password: set via LDAP_RADIUS_LDAP_BIND_PASSWORD in docker-compose.yml
+  base_dn: ou=users,dc=example,dc=org
+  user_filter: "(&(objectClass=inetOrgPerson)(uid={{username}}))"
+  group_attribute: memberOf
+  required_groups:
+    - cn=staff,ou=groups,dc=example,dc=org
+    - cn=guests,ou=groups,dc=example,dc=org
+  timeout: 5s
+http:
+  listen: ":9812"
+reply:
+  - group: cn=staff,ou=groups,dc=example,dc=org
+    vlan: 20
+    filter_id: staff
+    class: staff
+  - group: "*"
+    vlan: 99

@@ -1,0 +1,63 @@
+# Demo / integration test stack: OpenLDAP with seed data + ldap-radius built from source.
+#   docker compose -f deploy/docker-compose.yml up -d --build
+# Test users (see ldif/50-seed.ldif): alice/alice-password (staff),
+# bob/bob-password (guests), carol/carol-password (no group).
+# RADIUS shared secret: testing123
+name: ldap-radius
+
+services:
+  ldap:
+    image: osixia/openldap:2.6.15
+    environment:
+      OPENLDAP_BOOTSTRAP_SUFFIX: dc=example,dc=org
+      OPENLDAP_BOOTSTRAP_DATA_TREE: "true"   # ou=users, ou=groups, ou=services
+      OPENLDAP_BOOTSTRAP_MEMBEROF: "true"
+      OPENLDAP_BOOTSTRAP_DATA_READONLY: "true"
+      OPENLDAP_BOOTSTRAP_DATA_READONLY_DN: cn=ldap-radius,ou=services,dc=example,dc=org
+      # slappasswd -s service-secret
+      OPENLDAP_BOOTSTRAP_DATA_READONLY_PASSWORD_HASHED: "{SSHA}3U6/Xv9rr38O8N44/FeJKNvniPzTHgDq"
+      # slappasswd -s admin-secret  (cn=admin,dc=example,dc=org)
+      OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED: "{SSHA}VSJvjY9lkiqKaP88WzOVDFIHCSIEks71"
+    volumes:
+      - ./ldif:/container/services/openldap-bootstrap/assets/ldif/data/custom:ro
+    healthcheck:
+      test: ["CMD", "ldapwhoami", "-x", "-H", "ldap://localhost:3890",
+             "-D", "cn=ldap-radius,ou=services,dc=example,dc=org", "-w", "service-secret"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  ldap-radius:
+    build:
+      context: ..
+      args:
+        VERSION: compose
+    image: ghcr.io/jpxd/ldap-radius:dev
+    depends_on:
+      ldap:
+        condition: service_healthy
+    environment:
+      # Everything else comes from config.yaml; secrets can also come from env / *_FILE.
+      LDAP_RADIUS_LDAP_BIND_PASSWORD: service-secret
+    volumes:
+      - ./config.yaml:/etc/ldap-radius/config.yaml:ro
+    ports:
+      - "${RADIUS_PORT:-1812}:1812/udp"
+      - "${HTTP_PORT:-9812}:9812"
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/ldap-radius", "healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # RADIUS test client (radclient, perl). Only started with --profile test.
+  client:
+    image: freeradius/freeradius-server:3.2.11
+    profiles: [test]
+    entrypoint: ["sleep", "infinity"]
+    init: true
+    volumes:
+      - ../test/integration:/tests:ro
+    depends_on:
+      ldap-radius:
+        condition: service_healthy
